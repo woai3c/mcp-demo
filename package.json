@@ -1,0 +1,52 @@
+{
+  "name": "mcp-demo",
+  "version": "1.0.0",
+  "description": "mcp-demo",
+  "main": "dist/server.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "postinstall": "pnpm build && pnpm init-db",
+    "dev": "concurrently \"tsc --watch\" \"nodemon --watch dist --exec node dist/server.js\"",
+    "start": "node dist/server.js",
+    "clean": "rimraf dist",
+    "type-check": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "prettier --check . && tsc --noEmit",
+    "init-db": "node dist/init-db.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/woai3c/mcp-demo.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/woai3c/mcp-demo/issues"
+  },
+  "homepage": "https://github.com/woai3c/mcp-demo#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.2",
+    "axios": "^1.6.0",
+    "better-sqlite3": "^12.2.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^4.18.2",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.0.0",
+    "concurrently": "^9.0.1",
+    "nodemon": "^3.1.7",
+    "prettier": "^3.3.0",
+    "rimraf": "^6.0.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "wait-on": "^8.0.1"
+  }
+}

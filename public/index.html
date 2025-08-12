@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌤️ 天气 AI 助手</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/marked@4.3.0/marked.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+            min-height: 100vh;
+            color: #2d3436;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .chat-container {
+            flex: 1;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            max-height: 500px;
+            min-height: 300px;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .message.user {
+            text-align: right;
+        }
+
+        .message.ai {
+            text-align: left;
+        }
+
+        .message-bubble {
+            display: inline-block;
+            padding: 12px 18px;
+            border-radius: 18px;
+            max-width: 80%;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+
+        .message.user .message-bubble {
+            background: #74b9ff;
+            color: white;
+        }
+
+        .message.ai .message-bubble {
+            background: #f8f9fa;
+            color: #2d3436;
+            border: 1px solid #e9ecef;
+        }
+
+        .input-container {
+            padding: 20px;
+            border-top: 1px solid #e9ecef;
+            background: #f8f9fa;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .message-input {
+            flex: 1;
+            border: 2px solid #e9ecef;
+            border-radius: 25px;
+            padding: 12px 20px;
+            font-size: 16px;
+            resize: none;
+            min-height: 50px;
+            max-height: 120px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .message-input:focus {
+            border-color: #74b9ff;
+        }
+
+        .send-button {
+            background: #74b9ff;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .send-button:hover:not(:disabled) {
+            background: #0984e3;
+            transform: scale(1.05);
+        }
+
+        .send-button:disabled {
+            background: #b2bec3;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .examples {
+            margin-bottom: 20px;
+        }
+
+        .examples h3 {
+            color: #636e72;
+            margin-bottom: 15px;
+            font-size: 1rem;
+        }
+
+        .example-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .example-chip {
+            background: #e17055;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .example-chip:hover {
+            background: #d63031;
+            transform: translateY(-1px);
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #636e72;
+            font-style: italic;
+        }
+
+        .loading-dots {
+            display: flex;
+            gap: 4px;
+        }
+
+        .loading-dot {
+            width: 8px;
+            height: 8px;
+            background: #74b9ff;
+            border-radius: 50%;
+            animation: bounce 1.4s ease-in-out infinite both;
+        }
+
+        .loading-dot:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .loading-dot:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes bounce {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(0);
+            }
+
+            40% {
+                transform: scale(1);
+            }
+        }
+
+        .error {
+            color: #d63031;
+            background: #ffeaa7;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+
+        /* Markdown 样式 */
+        .markdown-content h1,
+        .markdown-content h2,
+        .markdown-content h3 {
+            color: #2d3436;
+            margin: 16px 0 8px 0;
+        }
+
+        .markdown-content h1 {
+            font-size: 1.5em;
+            border-bottom: 2px solid #74b9ff;
+            padding-bottom: 4px;
+        }
+
+        .markdown-content h2 {
+            font-size: 1.3em;
+        }
+
+        .markdown-content h3 {
+            font-size: 1.1em;
+        }
+
+        .markdown-content p {
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+
+        .markdown-content code {
+            background: #f8f9fa;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9em;
+            color: #e17055;
+        }
+
+        .markdown-content pre {
+            background: #2d3436;
+            color: #ddd;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 12px 0;
+        }
+
+        .markdown-content pre code {
+            background: none;
+            padding: 0;
+            color: inherit;
+        }
+
+        .markdown-content ul,
+        .markdown-content ol {
+            margin: 8px 0;
+            padding-left: 24px;
+        }
+
+        .markdown-content li {
+            margin: 4px 0;
+            line-height: 1.5;
+        }
+
+        .markdown-content blockquote {
+            border-left: 4px solid #74b9ff;
+            padding-left: 12px;
+            margin: 12px 0;
+            color: #636e72;
+            font-style: italic;
+        }
+
+        .markdown-content strong {
+            color: #2d3436;
+            font-weight: 600;
+        }
+
+        .markdown-content em {
+            color: #636e72;
+        }
+
+        .markdown-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 12px 0;
+        }
+
+        .markdown-content th,
+        .markdown-content td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            text-align: left;
+        }
+
+        .markdown-content th {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .message-bubble {
+                max-width: 90%;
+            }
+
+            .example-chips {
+                flex-direction: column;
+            }
+
+            .example-chip {
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // 定义消息接口
+        const MessageRole = {
+            SYSTEM: 'system',
+            USER: 'user',
+            ASSISTANT: 'assistant'
+        };
+
+        function WeatherAI() {
+            // 使用更标准的聊天历史格式
+            const [chatHistory, setChatHistory] = useState([]);
+            const [inputValue, setInputValue] = useState('');
+            const [isLoading, setIsLoading] = useState(false);
+            const [examples, setExamples] = useState([]);
+            const messagesEndRef = useRef(null);
+
+            const scrollToBottom = () => {
+                messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+            };
+
+            useEffect(() => {
+                scrollToBottom();
+            }, [chatHistory]);
+
+            // 从localStorage加载历史记录
+            const loadChatHistory = () => {
+                try {
+                    const saved = localStorage.getItem('weatherai_chat_history');
+                    if (saved) {
+                        const history = JSON.parse(saved);
+                        // 验证历史记录格式并过滤过期记录（超过24小时）
+                        const validHistory = history.filter(msg => {
+                            const msgTime = new Date(msg.timestamp);
+                            const now = new Date();
+                            const hoursDiff = (now - msgTime) / (1000 * 60 * 60);
+                            return hoursDiff < 24; // 只保留24小时内的记录
+                        });
+
+                        if (validHistory.length > 0) {
+                            setChatHistory(validHistory);
+                            return;
+                        }
+                    }
+                } catch (error) {
+                    console.warn('加载历史记录失败:', error);
+                }
+
+                // 如果没有有效历史记录，初始化系统消息和欢迎消息
+                initializeChat();
+            };
+
+            // 初始化聊天
+            const initializeChat = () => {
+                const initialHistory = [
+                    {
+                        role: MessageRole.SYSTEM,
+                        content: `你是一个专业的天气助手，能够基于天气数据为用户提供有用的建议和分析。
+
+规则：
+1. 用友好、专业的语调回答
+2. 基于提供的天气数据给出实用建议  
+3. 如果涉及出行建议，考虑天气、温度、降水等因素
+4. 用表情符号让回答更生动
+5. 如果数据不足，诚实告知并建议用户提供更多信息
+6. 保持对话的连贯性，记住之前的对话内容`,
+                        timestamp: new Date().toISOString(),
+                        isSystemMessage: true
+                    },
+                    {
+                        role: MessageRole.ASSISTANT,
+                        content: '🌤️ 你好！我是天气 AI 助手，可以帮你查询天气信息、提供出行建议等。我会记住我们的对话内容，让交流更加连贯。试试问我一些天气相关的问题吧！',
+                        timestamp: new Date().toISOString(),
+                        isSystemMessage: false
+                    }
+                ];
+                setChatHistory(initialHistory);
+                saveChatHistory(initialHistory);
+            };
+
+            // 保存聊天历史到localStorage
+            const saveChatHistory = (history) => {
+                try {
+                    // 只保存最近50条消息，避免存储过大
+                    const recentHistory = history.slice(-50);
+                    localStorage.setItem('weatherai_chat_history', JSON.stringify(recentHistory));
+                } catch (error) {
+                    console.warn('保存历史记录失败:', error);
+                }
+            };
+
+            // 加载示例问题和初始化聊天
+            useEffect(() => {
+                fetch('/api/examples')
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            setExamples(data.examples);
+                        }
+                    })
+                    .catch(err => console.error('加载示例失败:', err));
+
+                loadChatHistory();
+            }, []);
+
+            const sendMessage = async (message = inputValue) => {
+                if (!message.trim() || isLoading) return;
+
+                const userMessage = {
+                    role: MessageRole.USER,
+                    content: message.trim(),
+                    timestamp: new Date().toISOString(),
+                    isSystemMessage: false
+                };
+
+                const updatedHistory = [...chatHistory, userMessage];
+                setChatHistory(updatedHistory);
+                setInputValue('');
+                setIsLoading(true);
+
+                // 创建一个空的助手消息用于流式输出
+                const aiMessage = {
+                    role: MessageRole.ASSISTANT,
+                    content: '',
+                    timestamp: new Date().toISOString(),
+                    isSystemMessage: false
+                };
+
+                let currentHistory = [...updatedHistory, aiMessage];
+                setChatHistory(currentHistory);
+
+                try {
+                    // 使用流式 API
+                    const response = await fetch('/api/chat/stream', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            messages: updatedHistory
+                        }),
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let fullResponse = '';
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+
+                        if (done) break;
+
+                        const chunk = decoder.decode(value);
+                        const lines = chunk.split('\n');
+
+                        for (const line of lines) {
+                            if (line.startsWith('data: ')) {
+                                try {
+                                    const data = JSON.parse(line.slice(6));
+
+                                    if (data.type === 'content') {
+                                        fullResponse = data.data.fullContent || fullResponse + data.data.content;
+
+                                        // 实时更新助手消息内容
+                                        const updatedAiMessage = {
+                                            ...aiMessage,
+                                            content: fullResponse
+                                        };
+
+                                        const newHistory = [...updatedHistory, updatedAiMessage];
+                                        setChatHistory(newHistory);
+                                        currentHistory = newHistory;
+                                    } else if (data.type === 'tool_thinking') {
+                                        // 显示AI工具选择的思考过程
+                                        const thinkingContent = `🤔 **AI正在分析...**\n\`\`\`\n${data.data.fullContent}\n\`\`\``;
+
+                                        const thinkingMessage = {
+                                            ...aiMessage,
+                                            content: thinkingContent
+                                        };
+
+                                        const newHistory = [...updatedHistory, thinkingMessage];
+                                        setChatHistory(newHistory);
+                                        currentHistory = newHistory;
+                                    } else if (data.type === 'status') {
+                                        // 显示状态信息
+                                        const statusContent = `⚡ ${data.data.message}`;
+
+                                        const statusMessage = {
+                                            ...aiMessage,
+                                            content: statusContent
+                                        };
+
+                                        const newHistory = [...updatedHistory, statusMessage];
+                                        setChatHistory(newHistory);
+                                        currentHistory = newHistory;
+                                    }
+                                    // 可以在这里处理其他事件类型，如 tool_start, tool_end
+                                } catch (e) {
+                                    console.warn('解析 SSE 数据失败:', e);
+                                }
+                            }
+                        }
+                    }
+
+                    // 保存最终的对话历史
+                    if (fullResponse) {
+                        const finalAiMessage = {
+                            ...aiMessage,
+                            content: fullResponse
+                        };
+                        const finalHistory = [...updatedHistory, finalAiMessage];
+                        setChatHistory(finalHistory);
+                        saveChatHistory(finalHistory);
+                    }
+
+                } catch (error) {
+                    console.error('流式请求失败:', error);
+                    const errorMessage = {
+                        role: MessageRole.ASSISTANT,
+                        content: `❌ 连接失败: ${error.message}`,
+                        timestamp: new Date().toISOString(),
+                        isSystemMessage: false
+                    };
+                    const finalHistory = [...updatedHistory, errorMessage];
+                    setChatHistory(finalHistory);
+                    saveChatHistory(finalHistory);
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            // 清除聊天历史
+            const clearChatHistory = () => {
+                localStorage.removeItem('weatherai_chat_history');
+                initializeChat();
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                sendMessage();
+            };
+
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            };
+
+            const handleExampleClick = (example) => {
+                setInputValue(example);
+                sendMessage(example);
+            };
+
+            // 简单的内置 Markdown 渲染器
+            const simpleMarkdownToHtml = (text) => {
+                if (!text) return '';
+
+                return text
+                    // 标题
+                    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+                    .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+                    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+                    // 加粗
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    // 斜体
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    // 代码块
+                    .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+                    // 内联代码
+                    .replace(/`(.*?)`/g, '<code>$1</code>')
+                    // 列表项
+                    .replace(/^\- (.*$)/gim, '<li>$1</li>')
+                    // 换行
+                    .replace(/\n/g, '<br>');
+            };
+
+            // Markdown渲染组件
+            const MarkdownContent = ({ content }) => {
+                try {
+                    let htmlContent;
+
+                    // 尝试使用 marked 库
+                    if (typeof marked !== 'undefined') {
+                        htmlContent = marked.parse(content || '');
+                    } else {
+                        // 降级使用简单渲染器
+                        console.warn('Using fallback markdown renderer');
+                        htmlContent = simpleMarkdownToHtml(content || '');
+                    }
+
+                    return React.createElement('div', {
+                        className: 'markdown-content',
+                        dangerouslySetInnerHTML: { __html: htmlContent }
+                    });
+                } catch (error) {
+                    console.error('Markdown rendering error:', error);
+                    // 最后降级到纯文本显示
+                    return React.createElement('div', {
+                        className: 'markdown-content'
+                    }, content || '');
+                }
+            };
+
+            // 渲染消息，过滤掉系统消息（不显示给用户）
+            const renderMessages = () => {
+                return chatHistory
+                    .filter(msg => !msg.isSystemMessage) // 过滤系统消息
+                    .map((message, index) => (
+                        <div key={index} className={`message ${message.role === MessageRole.USER ? 'user' : 'ai'}`}>
+                            <div className="message-bubble">
+                                {message.role === MessageRole.USER ?
+                                    message.content :
+                                    <MarkdownContent content={message.content} />
+                                }
+                            </div>
+                        </div>
+                    ));
+            };
+
+            return (
+                <div className="container">
+                    <div className="header">
+                        <h1>🌤️ 天气 AI 助手</h1>
+                        <p>智能天气查询与出行建议</p>
+                        <div style={{ marginTop: '10px' }}>
+                            <button
+                                onClick={clearChatHistory}
+                                style={{
+                                    background: 'rgba(255,255,255,0.2)',
+                                    color: 'white',
+                                    border: '1px solid rgba(255,255,255,0.3)',
+                                    borderRadius: '15px',
+                                    padding: '5px 12px',
+                                    fontSize: '0.8rem',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                🗑️ 清除历史
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="chat-container">
+                        <div className="messages">
+                            {renderMessages()}
+
+                            {isLoading && (
+                                <div className="message ai">
+                                    <div className="message-bubble loading">
+                                        <span>AI 正在思考中</span>
+                                        <div className="loading-dots">
+                                            <div className="loading-dot"></div>
+                                            <div className="loading-dot"></div>
+                                            <div className="loading-dot"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div ref={messagesEndRef} />
+                        </div>
+
+                        {chatHistory.filter(msg => !msg.isSystemMessage).length <= 1 && examples.length > 0 && (
+                            <div className="examples">
+                                <h3>💡 试试这些问题：</h3>
+                                <div className="example-chips">
+                                    {examples.slice(0, 6).map((example, index) => (
+                                        <button
+                                            key={index}
+                                            className="example-chip"
+                                            onClick={() => handleExampleClick(example)}
+                                        >
+                                            {example}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="input-container">
+                            <form onSubmit={handleSubmit} className="input-wrapper">
+                                <textarea
+                                    className="message-input"
+                                    placeholder="请输入你的天气相关问题..."
+                                    value={inputValue}
+                                    onChange={(e) => setInputValue(e.target.value)}
+                                    onKeyPress={handleKeyPress}
+                                    disabled={isLoading}
+                                />
+                                <button
+                                    type="submit"
+                                    className="send-button"
+                                    disabled={isLoading || !inputValue.trim()}
+                                >
+                                    {isLoading ? '⏳' : '🚀'}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // 确保核心依赖都已加载
+        function initApp() {
+            if (typeof React === 'undefined' || typeof ReactDOM === 'undefined') {
+                console.log('等待核心依赖加载...');
+                setTimeout(initApp, 100);
+                return;
+            }
+
+            console.log('核心依赖已加载，初始化应用...');
+            console.log('Marked 可用:', typeof marked !== 'undefined');
+            const root = ReactDOM.createRoot(document.getElementById('root'));
+            root.render(<WeatherAI />);
+        }
+
+        // 页面加载完成后初始化
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+</html>
