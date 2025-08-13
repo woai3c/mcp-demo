@@ -71,7 +71,7 @@ export class IntelligentWeatherAI {
 
       this.client = new Client({
         name: 'intelligent-weather-ai',
-        version: '2.0.0',
+        version: '1.0.0',
       })
 
       await this.client.connect(transport)

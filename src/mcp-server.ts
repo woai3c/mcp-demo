@@ -10,7 +10,6 @@ const server = new McpServer({
   version: '1.0.0',
 })
 
-// 获取当前天气工具
 server.registerTool(
   'get_current_weather',
   {
@@ -50,7 +49,6 @@ server.registerTool(
   },
 )
 
-// 获取天气预报工具
 server.registerTool(
   'get_weather_forecast',
   {
@@ -91,7 +89,6 @@ ${index < forecast.length - 1 ? '\n' : ''}`
   },
 )
 
-// 获取历史天气工具
 server.registerTool(
   'get_historical_weather',
   {
@@ -133,7 +130,6 @@ ${index < history.length - 1 ? '\n' : ''}`
   },
 )
 
-// 比较多个城市天气工具
 server.registerTool(
   'compare_cities_weather',
   {
@@ -173,7 +169,6 @@ ${index < weatherData.length - 1 ? '\n' : ''}`
   },
 )
 
-// 获取适合户外活动的城市工具
 server.registerTool(
   'get_outdoor_activity_cities',
   {
@@ -211,7 +206,6 @@ ${index < cities.length - 1 ? '\n' : ''}`
   },
 )
 
-// 根据天气条件查找城市工具
 server.registerTool(
   'find_cities_by_weather',
   {
@@ -251,7 +245,6 @@ ${index < cities.length - 1 ? '\n' : ''}`
   },
 )
 
-// 根据温度范围查找城市工具
 server.registerTool(
   'find_cities_by_temperature',
   {
@@ -292,7 +285,6 @@ ${index < cities.length - 1 ? '\n' : ''}`
   },
 )
 
-// 获取所有城市列表工具
 server.registerTool(
   'get_available_cities',
   {
@@ -316,7 +308,6 @@ server.registerTool(
   },
 )
 
-// 主函数启动服务器
 async function main() {
   const transport = new StdioServerTransport()
   await server.connect(transport)

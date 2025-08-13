@@ -4,14 +4,12 @@ import express from 'express'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { ChatMessage, IntelligentWeatherAI } from './ai-service.js'
-// 在 ES modules 中，需要手动构建 __dirname
+
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 dotenv.config()
 
-// 创建智能 AI 服务实例 (在 dotenv.config() 之后)
-// 从环境变量或命令行参数获取 API Key
 const deepseekApiKey = process.env.DEEPSEEK_API_KEY
 console.log('Creating intelligent AI service with API key:', deepseekApiKey ? '***已设置***' : '未设置')
 const intelligentAI = new IntelligentWeatherAI(deepseekApiKey)
