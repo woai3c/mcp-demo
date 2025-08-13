@@ -2,7 +2,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import axios from 'axios'
 
-// 定义接口类型
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
   content: string
@@ -16,14 +15,12 @@ export interface AIResponse {
   error?: string
 }
 
-// 流式输出事件类型
 export interface StreamEvent {
   type: 'status' | 'tool_start' | 'tool_end' | 'tool_thinking' | 'content' | 'done' | 'error'
   data: any
   timestamp: string
 }
 
-// 流式输出回调类型
 export type StreamCallback = (event: StreamEvent) => void
 
 export interface MCPTool {
@@ -88,7 +85,6 @@ export class IntelligentWeatherAI {
     }
   }
 
-  // 加载可用的MCP工具
   private async loadAvailableTools(): Promise<void> {
     if (!this.client) {
       throw new Error('MCP 客户端未连接')
@@ -112,7 +108,7 @@ export class IntelligentWeatherAI {
     }
   }
 
-  // 第一轮：AI分析用户意图，选择合适的工具（流式版本）
+  // 第一轮：AI分析用户意图，选择合适的工具
   private async analyzeAndSelectToolsStream(
     userQuery: string,
     conversationContext?: ChatMessage[],
@@ -326,44 +322,6 @@ IMPORTANT: 必须返回JSON格式的工具调用数组，不要添加任何解�
     return results
   }
 
-  // 第二轮：执行选定的工具
-  private async executeTools(toolCalls: ToolCall[]): Promise<ToolResult[]> {
-    if (!this.client) {
-      throw new Error('MCP 客户端未连接')
-    }
-
-    const results: ToolResult[] = []
-
-    for (const toolCall of toolCalls) {
-      try {
-        console.log(`🛠️  执行工具: ${toolCall.name}，参数:`, toolCall.arguments)
-
-        const result = await this.client.callTool({
-          name: toolCall.name,
-          arguments: toolCall.arguments,
-        })
-
-        const resultText = (result.content as any[]).map((c: any) => c.text).join('\n')
-
-        results.push({
-          tool: toolCall.name,
-          result: resultText,
-        })
-
-        console.log(`✅ 工具 ${toolCall.name} 执行成功`)
-      } catch (error) {
-        console.error(`❌ 工具 ${toolCall.name} 执行失败:`, error)
-        results.push({
-          tool: toolCall.name,
-          result: '',
-          error: `执行失败: ${error}`,
-        })
-      }
-    }
-
-    return results
-  }
-
   // 流式响应生成方法
   private async generateIntelligentResponseStream(
     userQuery: string,
@@ -414,7 +372,7 @@ ${toolResultsText}
       const response = await axios.post(
         this.deepseekApiUrl,
         {
-          model: 'deepseek-chat',
+          model: 'deepseek-reasoner',
           messages: [{ role: 'user', content: responsePrompt }],
           stream: true,
           temperature: 0.7,
@@ -507,57 +465,7 @@ ${toolResultsText}
     }
   }
 
-  // 第三轮：基于工具结果和对话历史生成智能回答
-  private async generateIntelligentResponse(
-    userQuery: string,
-    toolResults: ToolResult[],
-    chatHistory: ChatMessage[],
-  ): Promise<string> {
-    // 检查是否有实际的天气数据
-    const hasActualData = toolResults.some(
-      result =>
-        !result.error && result.result && result.result.length > 0 && !result.result.includes('可查询天气的城市列表'),
-    )
-
-    // 构建上下文，包含对话历史和工具结果
-    const contextMessages = [
-      ...chatHistory,
-      {
-        role: 'user' as const,
-        content: `当前时间是${new Date().toLocaleString()}，当前用户问题: ${userQuery}
-
-工具执行结果:
-${toolResults
-  .map(
-    result => `
-工具: ${result.tool}
-${result.error ? `错误: ${result.error}` : `结果: ${result.result}`}
-`,
-  )
-  .join('\n')}
-
-重要说明：
-${
-  hasActualData
-    ? '✅ 已获取到真实天气数据，请基于实际数据回答用户问题。'
-    : '❌ 未获取到实际天气数据，请告诉用户需要重新查询，不要编造任何天气信息！'
-}
-
-回答要求：
-1. 只基于工具返回的真实数据进行回答
-2. 如果没有获取到相关数据，诚实告知并提供帮助
-3. 绝对不要编造或猜测天气信息
-4. 保持友好和有用的语调
-
-请为用户提供准确的回答：`,
-      },
-    ]
-
-    // 使用流式API但不传递回调，直接获取完整响应
-    return await this.callDeepSeekAPIStreamWithCallback(contextMessages)
-  }
-
-  // 流式调用 DeepSeek API（用于工具选择，带回调）
+  // 流式调用 DeepSeek API
   private async callDeepSeekAPIStreamWithCallback(messages: any[], callback?: StreamCallback): Promise<string> {
     if (!this.deepseekApiKey) {
       throw new Error('DeepSeek API Key not set')
@@ -685,7 +593,7 @@ ${
     }
   }
 
-  // 流式处理方法：智能多轮对话处理
+  // 智能多轮对话处理
   async processConversationStream(messages: ChatMessage[], callback: StreamCallback): Promise<void> {
     try {
       if (!this.client) {
@@ -765,54 +673,6 @@ ${
         data: { error: `处理失败: ${error}` },
         timestamp: new Date().toISOString(),
       })
-    }
-  }
-
-  // 主要处理方法：智能多轮对话处理
-  async processConversation(messages: ChatMessage[]): Promise<AIResponse> {
-    try {
-      if (!this.client) {
-        console.log('🔌 初始化AI服务')
-        await this.initialize()
-      }
-
-      // 获取最新的用户消息
-      const latestUserMessage = messages.filter(msg => msg.role === 'user').pop()
-
-      if (!latestUserMessage) {
-        return {
-          success: false,
-          error: '未找到用户消息',
-        }
-      }
-
-      const userQuery = latestUserMessage.content
-      console.log('🔍 开始处理用户查询:', userQuery)
-
-      // 第一轮：AI分析并选择工具
-      console.log('📋 第一轮：分析用户意图并选择工具')
-      const toolCalls = await this.analyzeAndSelectToolsStream(userQuery, messages)
-      console.log('🔧 AI选择的工具:', toolCalls)
-      // 第二轮：执行工具
-      console.log('⚙️  第二轮：执行选定的工具')
-      const toolResults = await this.executeTools(toolCalls)
-      console.log('🔧 AI执行工具的结果:', toolResults)
-      // 第三轮：生成智能回答
-      console.log('🧠 第三轮：生成智能回答')
-      const intelligentResponse = await this.generateIntelligentResponse(userQuery, toolResults, messages)
-      console.log('🔧 AI生成的回答:', intelligentResponse)
-      console.log('✅ 智能对话处理完成')
-
-      return {
-        success: true,
-        response: intelligentResponse,
-      }
-    } catch (error) {
-      console.error('❌ 智能对话处理失败:', error)
-      return {
-        success: false,
-        error: `处理失败: ${error}`,
-      }
     }
   }
 

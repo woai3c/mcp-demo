@@ -1,12 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import { Database } from './database.js'
+import { SQLiteDatabase as Database } from './database.js'
 
-// 创建数据库实例（不自动初始化）
 const weatherDb = new Database('weather.db')
 
-// 创建 MCP 服务器
 const server = new McpServer({
   name: 'weather-server',
   version: '1.0.0',

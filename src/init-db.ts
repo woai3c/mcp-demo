@@ -1,7 +1,7 @@
 /**
  * 数据库初始化脚本 - 生成模拟天气数据
  */
-import { City, Database, WeatherData, WeatherForecast } from './database.js'
+import { City, SQLiteDatabase as Database, WeatherData, WeatherForecast } from './database.js'
 
 // 天气条件和风向常量
 const WEATHER_CONDITIONS = ['晴天', '多云', '阴天', '小雨', '中雨', '大雨', '雷阵雨', '雪', '雾', '沙尘']

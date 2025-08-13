@@ -18,15 +18,13 @@ const intelligentAI = new IntelligentWeatherAI(deepseekApiKey)
 
 const app = express()
 const port = process.env.PORT || 3000
-// 中间件
+
 app.use(cors())
 app.use(express.json())
 app.use(express.static(path.join(__dirname, '../public')))
 
-// 初始化 AI 服务连接
 let aiServiceReady = false
 
-// 健康检查端点
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -100,123 +98,6 @@ app.post('/api/chat/stream', async (req, res) => {
     }
   }
   return
-})
-
-// 处理智能对话的主要 API - 支持完整对话历史（非流式，向后兼容）
-app.post('/api/chat', async (req, res) => {
-  try {
-    const { messages } = req.body
-
-    let chatMessages: ChatMessage[] = []
-
-    if (messages && Array.isArray(messages)) {
-      chatMessages = messages
-      console.log(`📝 收到对话历史，共 ${chatMessages.length} 条消息`)
-    } else {
-      return res.status(400).json({
-        success: false,
-        error: '请提供有效的消息内容或对话历史',
-      })
-    }
-
-    if (!aiServiceReady) {
-      return res.status(503).json({
-        success: false,
-        error: 'AI 服务尚未就绪，请稍后重试',
-      })
-    }
-
-    // 使用智能AI处理完整对话
-    const result = await intelligentAI.processConversation(chatMessages)
-
-    if (result.success) {
-      console.log('✅ 智能对话处理成功')
-      return res.json({
-        success: true,
-        response: result.response,
-        timestamp: new Date().toISOString(),
-      })
-    } else {
-      console.error('❌ 智能对话处理失败:', result.error)
-      return res.status(500).json({
-        success: false,
-        error: result.error || '处理对话时发生错误',
-      })
-    }
-  } catch (error) {
-    console.error('❌ API 错误:', error)
-    return res.status(500).json({
-      success: false,
-      error: '服务器内部错误',
-    })
-  }
-})
-
-// 获取可用城市列表
-app.get('/api/cities', async (req, res) => {
-  try {
-    const messages: ChatMessage[] = [
-      {
-        role: 'user',
-        content: '获取可用城市列表',
-        timestamp: new Date().toISOString(),
-      },
-    ]
-
-    const result = await intelligentAI.processConversation(messages)
-
-    if (result.success) {
-      res.json({
-        success: true,
-        cities: result.response,
-      })
-    } else {
-      res.status(500).json({
-        success: false,
-        error: result.error || '获取城市列表失败',
-      })
-    }
-  } catch (error) {
-    console.error('❌ 获取城市列表错误:', error)
-    res.status(500).json({
-      success: false,
-      error: '服务器内部错误',
-    })
-  }
-})
-
-// 获取指定城市的当前天气
-app.get('/api/weather/:city', async (req, res) => {
-  try {
-    const { city } = req.params
-    const messages: ChatMessage[] = [
-      {
-        role: 'user',
-        content: `${city}的当前天气`,
-        timestamp: new Date().toISOString(),
-      },
-    ]
-
-    const result = await intelligentAI.processConversation(messages)
-
-    if (result.success) {
-      res.json({
-        success: true,
-        weather: result.response,
-      })
-    } else {
-      res.status(500).json({
-        success: false,
-        error: result.error || '获取天气信息失败',
-      })
-    }
-  } catch (error) {
-    console.error('❌ 获取天气信息错误:', error)
-    res.status(500).json({
-      success: false,
-      error: '服务器内部错误',
-    })
-  }
 })
 
 // 获取示例查询
