@@ -496,13 +496,17 @@
                 // 创建一个空的助手消息用于流式输出
                 const aiMessage = {
                     role: MessageRole.ASSISTANT,
-                    content: '',
+                    content: '🔄 正在处理您的请求...',
                     timestamp: new Date().toISOString(),
                     isSystemMessage: false
                 };
 
                 let currentHistory = [...updatedHistory, aiMessage];
                 setChatHistory(currentHistory);
+
+                // 用于累积状态信息的变量
+                let statusHistory = [];
+                let currentToolInfo = null;
 
                 try {
                     // 使用流式 API
@@ -537,10 +541,11 @@
                                 try {
                                     const data = JSON.parse(line.slice(6));
 
+                                    // 处理不同类型的SSE事件
                                     if (data.type === 'content') {
+                                        // 最终AI回答内容 - 直接显示
                                         fullResponse = data.data.fullContent || fullResponse + data.data.content;
 
-                                        // 实时更新助手消息内容
                                         const updatedAiMessage = {
                                             ...aiMessage,
                                             content: fullResponse
@@ -549,9 +554,10 @@
                                         const newHistory = [...updatedHistory, updatedAiMessage];
                                         setChatHistory(newHistory);
                                         currentHistory = newHistory;
+
                                     } else if (data.type === 'tool_thinking') {
-                                        // 显示AI工具选择的思考过程
-                                        const thinkingContent = `🤔 **AI正在分析...**\n\`\`\`\n${data.data.fullContent}\n\`\`\``;
+                                        // AI工具选择思考过程 - 实时显示
+                                        const thinkingContent = `🤔 **AI正在分析...**\n\`\`\`json\n${data.data.fullContent}\n\`\`\``;
 
                                         const thinkingMessage = {
                                             ...aiMessage,
@@ -561,20 +567,82 @@
                                         const newHistory = [...updatedHistory, thinkingMessage];
                                         setChatHistory(newHistory);
                                         currentHistory = newHistory;
+
                                     } else if (data.type === 'status') {
-                                        // 显示状态信息
-                                        const statusContent = `⚡ ${data.data.message}`;
+                                        // 状态信息 - 临时显示，会被后续内容覆盖
+                                        statusHistory.push(`⚡ ${data.data.message}`);
 
                                         const statusMessage = {
                                             ...aiMessage,
-                                            content: statusContent
+                                            content: statusHistory.join('\n')
                                         };
 
                                         const newHistory = [...updatedHistory, statusMessage];
                                         setChatHistory(newHistory);
                                         currentHistory = newHistory;
+
+                                    } else if (data.type === 'tool_start') {
+                                        // 工具开始执行
+                                        currentToolInfo = {
+                                            name: data.data.tool,
+                                            arguments: data.data.arguments,
+                                            status: 'running'
+                                        };
+
+                                        statusHistory.push(`🔧 **执行工具:** ${data.data.tool}`);
+                                        statusHistory.push(`📋 **参数:** \`${JSON.stringify(data.data.arguments)}\``);
+
+                                        const toolMessage = {
+                                            ...aiMessage,
+                                            content: statusHistory.join('\n')
+                                        };
+
+                                        const newHistory = [...updatedHistory, toolMessage];
+                                        setChatHistory(newHistory);
+                                        currentHistory = newHistory;
+
+                                    } else if (data.type === 'tool_end') {
+                                        // 工具执行完成
+                                        if (currentToolInfo) {
+                                            const icon = data.data.success ? '✅' : '❌';
+                                            const status = data.data.success ? '成功' : '失败';
+
+                                            // 更新最后一条工具状态
+                                            statusHistory[statusHistory.length - 2] = `${icon} **工具执行${status}:** ${data.data.tool}`;
+
+                                            const toolMessage = {
+                                                ...aiMessage,
+                                                content: statusHistory.join('\n')
+                                            };
+
+                                            const newHistory = [...updatedHistory, toolMessage];
+                                            setChatHistory(newHistory);
+                                            currentHistory = newHistory;
+
+                                            currentToolInfo = null;
+                                        }
+
+                                    } else if (data.type === 'connected') {
+                                        // 连接建立 - 仅控制台日志
+                                        console.log('🔗 SSE连接已建立:', data.data.message);
+
+                                    } else if (data.type === 'done') {
+                                        // 处理完成 - 仅控制台日志
+                                        console.log('✅ 对话处理完成:', data.data.message);
+
+                                    } else if (data.type === 'error') {
+                                        // 错误处理 - 显示错误信息
+                                        const errorContent = `❌ **处理出错:** ${data.data.error}`;
+
+                                        const errorMessage = {
+                                            ...aiMessage,
+                                            content: errorContent
+                                        };
+
+                                        const newHistory = [...updatedHistory, errorMessage];
+                                        setChatHistory(newHistory);
+                                        currentHistory = newHistory;
                                     }
-                                    // 可以在这里处理其他事件类型，如 tool_start, tool_end
                                 } catch (e) {
                                     console.warn('解析 SSE 数据失败:', e);
                                 }
